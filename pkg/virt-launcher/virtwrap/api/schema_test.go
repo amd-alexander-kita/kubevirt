@@ -521,10 +521,11 @@ var _ = ginkgo.Describe("LaunchSecurity SEV-SNP", func() {
 
 		ginkgo.It("should round-trip SEV vs SEV-SNP configurations", func() {
 			sevConfig := &LaunchSecurity{
-				Type:    "sev",
-				Policy:  "0x0001",
-				DHCert:  "test-dh-cert",
-				Session: "test-session",
+				Type:         "sev",
+				Policy:       "0x0001",
+				DHCert:       "test-dh-cert",
+				KernelHashes: "yes",
+				Session:      "test-session",
 			}
 
 			snpConfig := &LaunchSecurity{
@@ -534,14 +535,21 @@ var _ = ginkgo.Describe("LaunchSecurity SEV-SNP", func() {
 
 			// Test SEV round-trip
 			sevXML, err := xml.Marshal(sevConfig)
+			// type and kernelHashes must be attributes, the rest child elements.
+			expectedXML := `<LaunchSecurity type="sev" kernelHashes="yes">` +
+				`<dhCert>test-dh-cert</dhCert><session>test-session</session><policy>0x0001</policy>` +
+				`</LaunchSecurity>`
+			Expect(string(sevXML)).To(Equal(expectedXML))
+
 			Expect(err).ToNot(HaveOccurred())
 			var sevUnmarshalled LaunchSecurity
 			Expect(xml.Unmarshal(sevXML, &sevUnmarshalled)).To(Succeed())
 			sevExpected := LaunchSecurity{
-				Type:    "sev",
-				Policy:  "0x0001",
-				DHCert:  "test-dh-cert",
-				Session: "test-session",
+				Type:         "sev",
+				Policy:       "0x0001",
+				DHCert:       "test-dh-cert",
+				KernelHashes: "yes",
+				Session:      "test-session",
 			}
 			Expect(sevUnmarshalled).To(Equal(sevExpected))
 
