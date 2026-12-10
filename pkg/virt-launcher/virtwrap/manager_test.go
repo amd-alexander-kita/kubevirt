@@ -1597,6 +1597,10 @@ var _ = Describe("Manager", func() {
 			loaderBytes := []byte("OVMF binary with SEV support")
 			vmi := newVMI(testNamespace, testVmName)
 
+			// The measurement has to hash the firmware this guest actually
+			// boots, so the VMI must carry the launch security that selects it.
+			vmi.Spec.Domain.LaunchSecurity = &v1.LaunchSecurity{SEV: &v1.SEV{}}
+
 			mockLibvirt.ConnectionEXPECT().LookupDomainByName(testDomainName).Return(mockLibvirt.VirtDomain, nil)
 			// Make sure that we always free the domain after use
 			mockLibvirt.DomainEXPECT().Free()
@@ -4092,8 +4096,11 @@ var _ = Describe("Manager", func() {
 			Expect(converterContext.EFIConfiguration.SecureLoader).To(BeFalse())
 			Expect(converterContext.EFIConfiguration.EFICode).ToNot(BeEmpty())
 		},
-			Entry("SEV", &v1.LaunchSecurity{SEV: &v1.SEV{}}, []string{efi.EFICodeSEV, efi.EFIVars}),
-			Entry("SNP", &v1.LaunchSecurity{SNP: &v1.SEVSNP{}}, []string{efi.EFICodeSNP}),
+			// SEV and SEV-ES boot the same stateless AmdSev build as SNP, so
+			// EFICodeSEV is the only ROM any of them needs.
+			Entry("SEV", &v1.LaunchSecurity{SEV: &v1.SEV{}}, []string{efi.EFICodeSEV}),
+			Entry("SEV-ES", &v1.LaunchSecurity{SEV: &v1.SEV{Policy: &v1.SEVPolicy{EncryptedState: virtpointer.P(true)}}}, []string{efi.EFICodeSEV}),
+			Entry("SNP", &v1.LaunchSecurity{SNP: &v1.SEVSNP{}}, []string{efi.EFICodeSEV}),
 			Entry("TDX", &v1.LaunchSecurity{TDX: &v1.TDX{}}, []string{efi.EFICodeTDX}),
 		)
 	})

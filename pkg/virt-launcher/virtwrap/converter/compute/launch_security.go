@@ -73,23 +73,24 @@ func amd64LaunchSecurity(vmi *v1.VirtualMachineInstance) (*api.LaunchSecurity, e
 		return nil, fmt.Errorf("only one launchSecurity type may be set, got %v", types)
 	}
 
+	// The AMD firmware rejects a direct kernel boot unless the kernel, initrd
+	// and cmdline hashes are measured into the launch digest.
+	kernelHashes := ""
+	if vmitrait.HasDirectKernelBoot(vmi) {
+		kernelHashes = "yes"
+	}
+
 	switch {
 	case launchSec.SEV != nil:
 		sevPolicyBits := launchsecurity.SEVPolicyToBits(launchSec.SEV.Policy)
 		return &api.LaunchSecurity{
-			Type:    "sev",
-			Policy:  "0x" + strconv.FormatUint(uint64(sevPolicyBits), 16),
-			DHCert:  launchSec.SEV.DHCert,
-			Session: launchSec.SEV.Session,
+			Type:         "sev",
+			Policy:       "0x" + strconv.FormatUint(uint64(sevPolicyBits), 16),
+			DHCert:       launchSec.SEV.DHCert,
+			KernelHashes: kernelHashes,
+			Session:      launchSec.SEV.Session,
 		}, nil
 	case launchSec.SNP != nil:
-		// The AMD firmware rejects a direct kernel boot unless the kernel, initrd
-		// and cmdline hashes are measured into the launch digest.
-		kernelHashes := ""
-		if vmitrait.HasDirectKernelBoot(vmi) {
-			kernelHashes = "yes"
-		}
-
 		// Use Default Policy
 		snpPolicyBits := launchsecurity.SEVSNPPolicyToBits(launchSec.SNP)
 		return &api.LaunchSecurity{

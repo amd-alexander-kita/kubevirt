@@ -1636,14 +1636,7 @@ func (l *LibvirtDomainManager) generateConverterContext(vmi *v1.VirtualMachineIn
 		snp := kutil.IsSEVSNPVMI(vmi)
 		tdx := kutil.IsTDXVMI(vmi)
 
-		vmType := efi.None
-		if sev {
-			vmType = efi.SEV
-		} else if snp {
-			vmType = efi.SNP
-		} else if tdx {
-			vmType = efi.TDX
-		}
+		vmType := efiVMType(vmi)
 
 		if secureBoot && vmType == efi.None && l.firmwareAutoSelectionEnabled &&
 			(vmi.Spec.Architecture != "arm64" || l.arm64SecureBootEnabled) {
@@ -3503,6 +3496,21 @@ func hasLibvirtErrorCode(err error, codes ...libvirt.ErrorNumber) bool {
 	}
 
 	return slices.Contains(codes, libvirtErr.Code)
+}
+
+// efiVMType reports which firmware flavor a VMI has to boot with.
+//
+// Every caller that needs the loader path must go through this, otherwise the
+// firmware a guest boots and the firmware KubeVirt reports can disagree.
+func efiVMType(vmi *v1.VirtualMachineInstance) efi.SecureVMType {
+	switch {
+	case kutil.IsSEVVMI(vmi):
+		return efi.SEV
+	case kutil.IsTDXVMI(vmi):
+		return efi.TDX
+	default:
+		return efi.None
+	}
 }
 
 func selectEFIEnvironment(hostEFI *efi.EFIEnvironment, ovmfPath string, allowCrossArchEmulation bool, guestArch string) *efi.EFIEnvironment {
